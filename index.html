@@ -90,21 +90,21 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getDatabase, ref, set, get, child, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-        // إعدادات مشروعك الجديد والأخير المستخرجة من الصورة
+        // إعدادات مشروعك القديم والمجاني تماماً المتصل بالـ Realtime Database
         const firebaseConfig = {
-            apiKey: "AIzaSyC1Jyfqp5C4UATalDlddbPrv5DgZwVsqyE",
-            authDomain: "workers-a0b2a.firebaseapp.com",
-            databaseURL: "https://workers-a0b2a-default-rtdb.europe-west1.firebasedatabase.app",
-            projectId: "workers-a0b2a",
-            storageBucket: "workers-a0b2a.firebasestorage.app",
-            messagingSenderId: "577686494556",
-            appId: "1:577686494556:web:974d65a0c121841ba83599"
+            apiKey: "AIzaSyCbmxRaWwe7jZlKl7nK28qoNIxTkZZx7Xw",
+            authDomain: "myworkerapp-159ab.firebaseapp.com",
+            databaseURL: "https://myworkerapp-159ab-default-rtdb.firebaseio.com",
+            projectId: "myworkerapp-159ab",
+            storageBucket: "myworkerapp-159ab.firebasestorage.app",
+            messagingSenderId: "335690291422",
+            appId: "1:335690291422:web:a4c72b92cec31026ce8a4f"
         };
 
         const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        const db = getDatabase(app);
 
         let workersList = [];
         let currentWeekStart = getInitialSaturday();
@@ -154,16 +154,22 @@
             const tbody = document.getElementById("tableBody");
             tbody.innerHTML = "<tr><td colspan='9' style='text-align:center;'>جاري تحميل البيانات...</td></tr>";
             try {
-                const querySnapshot = await getDocs(collection(db, "workers"));
-                workersList = querySnapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                    attendance: doc.data().attendance || {}
-                }));
+                const dbRef = ref(db);
+                const snapshot = await get(child(dbRef, "workers"));
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    workersList = Object.keys(data).map(key => ({
+                        id: key,
+                        ...data[key],
+                        attendance: data[key].attendance || {}
+                    }));
+                } else {
+                    workersList = [];
+                }
                 renderTable();
             } catch (error) {
                 console.error(error);
-                tbody.innerHTML = "<tr><td colspan='9' style='color:red;'>خطأ في جلب البيانات. يرجى التأكد من تفعيل Firestore Database في وضع الاختبار للمشروع الجديد.</td></tr>";
+                tbody.innerHTML = "<tr><td colspan='9' style='color:red;'>خطأ في جلب البيانات. يرجى مراجعة صلاحيات القواعد في الـ Realtime Database.</td></tr>";
             }
         }
 
@@ -235,14 +241,14 @@
         }
 
         async function updateAttendance(worker, dayDate, value) {
-            const updatedAttendance = { ...worker.attendance, [dayDate]: value };
-            const workerRef = doc(db, "workers", worker.id);
+            const updates = {};
+            updates[`/workers/${worker.id}/attendance/${dayDate}`] = value;
             try {
-                await updateDoc(workerRef, { attendance: updatedAttendance });
+                await update(ref(db), updates);
                 await fetchWorkers();
             } catch (error) {
                 console.error(error);
-                alert("فشل تحديث البيانات في الفايربيس!");
+                alert("فشل تحديث البيانات!");
             }
         }
 
@@ -293,12 +299,13 @@
             btn.disabled = true;
             btn.innerText = "جاري الحفظ...";
 
+            const newWorkerId = "worker_" + Date.now();
+
             try {
-                await addDoc(collection(db, "workers"), {
+                await set(ref(db, 'workers/' + newWorkerId), {
                     name: nameInput.value,
                     rate: parseFloat(rateInput.value),
-                    attendance: {},
-                    created_at: new Date()
+                    attendance: {}
                 });
                 alert("تمت إضافة العامل بنجاح!");
                 nameInput.value = "";
@@ -306,7 +313,7 @@
                 await fetchWorkers();
             } catch (error) {
                 console.error(error);
-                alert("حدث خطأ أثناء الحفظ! يرجى التأكد من تفعيل Firestore Database.");
+                alert("حدث خطأ أثناء الحفظ! تأكد من حفظ القواعد (Rules) بشكل صحيح.");
             } finally {
                 btn.disabled = false;
                 btn.innerText = "حفظ وإضافة العامل";
