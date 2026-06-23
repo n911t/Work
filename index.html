@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة إدارة العمال المتقدمة</title>
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: sans-serif; padding: 10px; margin: 0; direction: rtl; }
+        h2, h3 { text-align: center; color: #4CAF50; margin: 10px 0; }
+        .week-picker { display: flex; justify-content: space-between; align-items: center; background-color: #1e1e1e; padding: 10px; border-radius: 8px; margin-bottom: 15px; }
+        .week-btn { background-color: #333; color: #fff; border: 1px solid #444; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 0.85rem; }
+        .current-week-title { font-weight: bold; color: #4CAF50; text-align: center; font-size: 0.9rem; }
+        .table-container { width: 100%; overflow-x: auto; background-color: #1e1e1e; border-radius: 8px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; min-width: 750px; text-align: center; }
+        th, td { border-bottom: 1px solid #252525; padding: 10px; }
+        th { color: #888; font-size: 0.9rem; }
+        .th-date { display: block; font-size: 0.75rem; color: #666; margin-top: 3px; }
+        .worker-info { text-align: right; cursor: pointer; background-color: #242424; min-width: 120px; }
+        .worker-name { font-weight: bold; display: block; color: #fff; }
+        .worker-rate { font-size: 0.75rem; color: rgba(255, 255, 255, 0.4); display: block; margin-top: 2px; }
+        .status-select { background-color: #2b2b2b; color: #fff; border: 1px solid #444; padding: 6px; border-radius: 4px; width: 100%; cursor: pointer; }
+        .counter-badge { background-color: #ff9800; color: #121212; padding: 4px 8px; border-radius: 12px; font-weight: bold; font-size: 0.8rem; white-space: nowrap; }
+        .form-section { background-color: #1e1e1e; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        input { width: 100%; padding: 10px; background-color: #2b2b2b; border: 1px solid #444; color: #fff; border-radius: 4px; box-sizing: border-box; margin-bottom: 10px; }
+        .submit-btn { background-color: #4CAF50; color: white; border: none; padding: 10px; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; }
+        .submit-btn:disabled { background-color: #444; cursor: not-allowed; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; padding: 15px; }
+        .modal-content { background-color: #1e1e1e; width: 100%; max-width: 420px; border-radius: 8px; padding: 20px; border: 1px solid #333; position: relative; box-sizing: border-box; }
+        .close-btn { position: absolute; top: 10px; left: 15px; font-size: 1.5rem; color: #aaa; cursor: pointer; }
+        .modal-title { color: #ff9800; margin-top: 0; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .jard-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #252525; }
+        .jard-total { display: flex; justify-content: space-between; padding: 15px 0 0 0; font-weight: bold; color: #4CAF50; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+    <h2>منصة إدارة العمال وتسجيل الساعات</h2>
+
+    <div class="week-picker">
+        <button class="week-btn" id="prevWeekBtn">◀ الأسبوع السابق</button>
+        <div class="current-week-title">
+            الأسبوع الحالي <br>
+            <span id="weekRangeLabel" style="font-size: 0.8rem; color: #aaa;"></span>
+        </div>
+        <button class="week-btn" id="nextWeekBtn">الأسبوع القادم ▶</button>
+    </div>
+
+    <div class="table-container">
+        <table id="mainTable">
+            <thead>
+                <tr id="tableHeaderRow">
+                    <th style="color: #4CAF50; min-width: 140px;">العامل (الأجر)</th>
+                    <th style="min-width: 80px;">العداد</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+            </tbody>
+        </table>
+    </div>
+
+    <div class="form-section">
+        <h3>➕ إضافة عامل جديد للنظام</h3>
+        <form id="addWorkerForm">
+            <input type="text" id="workerName" placeholder="اسم العامل الكامل" required>
+            <input type="number" id="hourlyRate" placeholder="الأجر اليومي أو الساعي الثابت (د.ع)" required>
+            <button type="submit" id="submitBtn" class="submit-btn">حفظ وإضافة العامل</button>
+        </form>
+    </div>
+
+    <div id="hoursModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeHoursBtn">&times;</span>
+            <h3 class="modal-title">تحديد عدد ساعات العمل</h3>
+            <div style="margin: 20px 0; text-align: center;">
+                <label style="display: block; margin-bottom: 10px;">أدخل الساعات (من 1 إلى 8):</label>
+                <input type="number" id="customHoursInput" min="1" max="8" value="8" style="width: 80px; text-align: center; font-size: 1.2rem;">
+            </div>
+            <button id="saveHoursBtn" class="submit-btn" style="background-color: #008CBA;">حفظ الساعات</button>
+        </div>
+    </div>
+
+    <div id="jardModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeJardBtn">&times;</span>
+            <h3 class="modal-title">جرد الحساب الكامل للعمل</h3>
+            <div id="jardBody"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // إعدادات مشروعك الجديد والأخير المستخرجة من الصورة
+        const firebaseConfig = {
+            apiKey: "AIzaSyC1Jyfqp5C4UATalDlddbPrv5DgZwVsqyE",
+            authDomain: "workers-a0b2a.firebaseapp.com",
+            databaseURL: "https://workers-a0b2a-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "workers-a0b2a",
+            storageBucket: "workers-a0b2a.firebasestorage.app",
+            messagingSenderId: "577686494556",
+            appId: "1:577686494556:web:974d65a0c121841ba83599"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let workersList = [];
+        let currentWeekStart = getInitialSaturday();
+
+        const daysOfWeek = [
+            { name: "السبت", offset: 0 },
+            { name: "الأحد", offset: 1 },
+            { name: "الإثنين", offset: 2 },
+            { name: "الثلاثاء", offset: 3 },
+            { name: "الأربعاء", offset: 4 },
+            { name: "الخميس", offset: 5 },
+            { name: "الجمعة", offset: 6 },
+        ];
+
+        let activeWorkerForModal = null;
+        let activeDayDateForModal = null;
+
+        function getInitialSaturday() {
+            const today = new Date();
+            const dayOfWeek = today.getDay();
+            const distanceToSaturday = dayOfWeek === 6 ? 0 : -(dayOfWeek + 1);
+            const saturday = new Date(today);
+            saturday.setDate(today.getDate() + distanceToSaturday);
+            return saturday;
+        }
+
+        function getFormattedDate(offset) {
+            const d = new Date(currentWeekStart);
+            d.setDate(d.getDate() + offset);
+            return d.toISOString().split('T')[0];
+        }
+
+        function renderHeader() {
+            const headerRow = document.getElementById("tableHeaderRow");
+            headerRow.innerHTML = `<th style="color: #4CAF50; min-width: 140px;">العامل (الأجر)</th>`;
+            daysOfWeek.forEach(day => {
+                const dateStr = getFormattedDate(day.offset);
+                const displayDate = dateStr.substring(5).replace('-', '/');
+                headerRow.innerHTML += `<th>${day.name} <span class="th-date">${displayDate}</span></th>`;
+            });
+            headerRow.innerHTML += `<th>العداد</th>`;
+            document.getElementById("weekRangeLabel").innerText = `من ${getFormattedDate(0)} إلى ${getFormattedDate(6)}`;
+        }
+
+        async function fetchWorkers() {
+            renderHeader();
+            const tbody = document.getElementById("tableBody");
+            tbody.innerHTML = "<tr><td colspan='9' style='text-align:center;'>جاري تحميل البيانات...</td></tr>";
+            try {
+                const querySnapshot = await getDocs(collection(db, "workers"));
+                workersList = querySnapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    attendance: doc.data().attendance || {}
+                }));
+                renderTable();
+            } catch (error) {
+                console.error(error);
+                tbody.innerHTML = "<tr><td colspan='9' style='color:red;'>خطأ في جلب البيانات. يرجى التأكد من تفعيل Firestore Database في وضع الاختبار للمشروع الجديد.</td></tr>";
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById("tableBody");
+            tbody.innerHTML = "";
+
+            if(workersList.length === 0) {
+                tbody.innerHTML = "<tr><td colspan='9' style='color:#888;'>لا يوجد عمال حالياً. قم بإضافة عامل بالأسفل.</td></tr>";
+                return;
+            }
+
+            workersList.forEach(worker => {
+                const tr = document.createElement("tr");
+
+                const tdInfo = document.createElement("td");
+                tdInfo.className = "worker-info";
+                tdInfo.innerHTML = `<span class="worker-name">${worker.name}</span><span class="worker-rate">الأجر: ${Number(worker.rate).toLocaleString()} د.ع</span>`;
+                tdInfo.onclick = () => openJard(worker);
+                tr.appendChild(tdInfo);
+
+                let daysCount = 0;
+                let hoursCount = 0;
+
+                daysOfWeek.forEach(day => {
+                    const dayDate = getFormattedDate(day.offset);
+                    const currentStatus = worker.attendance[dayDate] || "none";
+                    const isCustom = currentStatus.startsWith("h_");
+
+                    if (currentStatus === "full") daysCount += 1;
+                    else if (currentStatus === "half") daysCount += 0.5;
+                    else if (isCustom) hoursCount += parseInt(currentStatus.split("_")[1]);
+
+                    const tdDay = document.createElement("td");
+                    tdDay.innerHTML = `
+                        <select class="status-select" data-worker-id="${worker.id}" data-date="${dayDate}">
+                            <option value="none" ${currentStatus === 'none' ? 'selected' : ''}>--</option>
+                            <option value="full" ${currentStatus === 'full' ? 'selected' : ''}>✔️ يوم كامل</option>
+                            <option value="half" ${currentStatus === 'half' ? 'selected' : ''}>🌗 نصف يوم</option>
+                            <option value="custom" ${isCustom ? 'selected' : ''}>${isCustom ? `⏱️ ${currentStatus.split("_")[1]} س` : '⏱️ ساعات'}</option>
+                        </select>
+                    `;
+                    tr.appendChild(tdDay);
+                });
+
+                const tdStats = document.createElement("td");
+                tdStats.innerHTML = `<span class="counter-badge">${daysCount} ي ${hoursCount > 0 ? `+ ${hoursCount}س` : ''}</span>`;
+                tr.appendChild(tdStats);
+
+                tbody.appendChild(tr);
+            });
+
+            document.querySelectorAll(".status-select").forEach(select => {
+                select.onchange = async (e) => {
+                    const wId = e.target.getAttribute("data-worker-id");
+                    const dDate = e.target.getAttribute("data-date");
+                    const val = e.target.value;
+                    const worker = workersList.find(w => w.id === wId);
+
+                    if(val === "custom") {
+                        activeWorkerForModal = worker;
+                        activeDayDateForModal = dDate;
+                        document.getElementById("hoursModal").style.display = "flex";
+                    } else {
+                        await updateAttendance(worker, dDate, val);
+                    }
+                };
+            });
+        }
+
+        async function updateAttendance(worker, dayDate, value) {
+            const updatedAttendance = { ...worker.attendance, [dayDate]: value };
+            const workerRef = doc(db, "workers", worker.id);
+            try {
+                await updateDoc(workerRef, { attendance: updatedAttendance });
+                await fetchWorkers();
+            } catch (error) {
+                console.error(error);
+                alert("فشل تحديث البيانات في الفايربيس!");
+            }
+        }
+
+        document.getElementById("saveHoursBtn").onclick = async () => {
+            const hrs = parseInt(document.getElementById("customHoursInput").value) || 8;
+            if(hrs >= 1 && hrs <= 8) {
+                document.getElementById("hoursModal").style.display = "none";
+                await updateAttendance(activeWorkerForModal, activeDayDateForModal, `h_${hrs}`);
+            } else {
+                alert("يرجى إدخال عدد ساعات بين 1 و 8 فقط.");
+            }
+        };
+
+        function openJard(worker) {
+            let totalDays = 0;
+            let totalHours = 0;
+
+            Object.keys(worker.attendance).forEach(dateKey => {
+                const status = worker.attendance[dateKey];
+                if (status === "full") totalDays += 1;
+                else if (status === "half") totalDays += 0.5;
+                else if (status && status.startsWith("h_")) {
+                    totalHours += parseInt(status.split("_")[1]);
+                }
+            });
+
+            const ratePerHour = worker.rate / 8;
+            const moneyFromDays = totalDays * worker.rate;
+            const moneyFromHours = totalHours * ratePerHour;
+            const grandTotal = moneyFromDays + moneyFromHours;
+
+            document.getElementById("jardBody").innerHTML = `
+                <div class="jard-item"><span>اسم العامل:</span><strong>${worker.name}</strong></div>
+                <div class="jard-item"><span>الأجر الثابت:</span><strong>${Number(worker.rate).toLocaleString()} د.ع</strong></div>
+                <div class="jard-item"><span>إجمالي الأيام النشطة:</span><span style="color: #ff9800; font-weight: bold;">${totalDays} يوم</span></div>
+                <div class="jard-item"><span>إجمالي الساعات المخصصة:</span><span style="color: #008CBA; font-weight: bold;">${totalHours} ساعة</span></div>
+                <div class="jard-total"><span>مجموع الحساب الكلي:</span><span>${grandTotal.toLocaleString()} د.ع</span></div>
+            `;
+            document.getElementById("jardModal").style.display = "flex";
+        }
+
+        document.getElementById("addWorkerForm").onsubmit = async (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById("workerName");
+            const rateInput = document.getElementById("hourlyRate");
+            const btn = document.getElementById("submitBtn");
+
+            btn.disabled = true;
+            btn.innerText = "جاري الحفظ...";
+
+            try {
+                await addDoc(collection(db, "workers"), {
+                    name: nameInput.value,
+                    rate: parseFloat(rateInput.value),
+                    attendance: {},
+                    created_at: new Date()
+                });
+                alert("تمت إضافة العامل بنجاح!");
+                nameInput.value = "";
+                rateInput.value = "";
+                await fetchWorkers();
+            } catch (error) {
+                console.error(error);
+                alert("حدث خطأ أثناء الحفظ! يرجى التأكد من تفعيل Firestore Database.");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "حفظ وإضافة العامل";
+            }
+        };
+
+        document.getElementById("closeHoursBtn").onclick = () => document.getElementById("hoursModal").style.display = "none";
+        document.getElementById("closeJardBtn").onclick = () => document.getElementById("jardModal").style.display = "none";
+
+        document.getElementById("prevWeekBtn").onclick = () => { currentWeekStart.setDate(currentWeekStart.getDate() - 7); fetchWorkers(); };
+        document.getElementById("nextWeekBtn").onclick = () => { currentWeekStart.setDate(currentWeekStart.getDate() + 7); fetchWorkers(); };
+
+        fetchWorkers();
+    </script>
+</body>
+</html>
